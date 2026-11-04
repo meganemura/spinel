@@ -1774,6 +1774,13 @@ static int emit_poly_array_call(Compiler *c, int id, Buf *b, const NodeTable *nt
     if (nil_t >= 0) nil_recv_close(wn, nil_t, 1, b);
     { *out = 1; return 1; }
   }
+  if (sp_streq(name, "sample") && (argc == 1 || argc == 2) &&
+      nt_kind(nt, argv[argc - 1]) == NK_KeywordHashNode) {
+    /* sample(random: rng) / sample(n, random: rng). The keyword used to be
+       dropped and the draw came from sp_krand_below. The generator's
+       rand is the draw; no keyword keeps that default. */
+    if (emit_array_random_kw(c, id, b, nt, name, recv, argc, argv, rt)) { *out = 1; return 1; }
+  }
   if (sp_streq(name, "sample") && argc == 1 &&
       nt_kind(nt, argv[0]) == NK_KeywordHashNode) {
     /* sample(random: rng): one element, as sample's row (#2970) */
@@ -3637,6 +3644,12 @@ else {
     free(rin.p);
     if (cin) buf_puts(b, "; })");
     { *out = 1; return 1; }
+  }
+  if (sp_streq(name, "sample") && (argc == 1 || argc == 2) &&
+      nt_kind(nt, argv[argc - 1]) == NK_KeywordHashNode) {
+    /* A typed array's sample(random:) used the global generator and
+       ignored the keyword (#2970). Draw from the given Random. */
+    if (emit_array_random_kw(c, id, b, nt, name, recv, argc, argv, rt)) { *out = 1; return 1; }
   }
   if (sp_streq(name, "sample") && argc == 1 &&
       nt_kind(nt, argv[0]) == NK_KeywordHashNode) {

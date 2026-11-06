@@ -2267,6 +2267,18 @@ void emit_expr(Compiler *c, int id, Buf *b) {
    from that node reaches it), so an emitter can leave out what only a read
    needs. */
 void emit_expr_for_effect(Compiler *c, int node, Buf *b) {
+  /* A local or ivar read has no effect. Rendered, an Integer slot that a
+     caller filled with nil is read through the strict reader, which raises
+     the TypeError CRuby never does there: `gzip == false` with a nil gzip
+     is false in CRuby, and it raised in actionpack-page_caching. */
+  if (node >= 0) {
+    int p = nt_paren_single(c->nt, node);
+    const char *ty = nt_type(c->nt, p);
+    if (ty && (sp_streq(ty, "LocalVariableReadNode") || sp_streq(ty, "InstanceVariableReadNode"))) {
+      buf_puts(b, "0");
+      return;
+    }
+  }
   int v = effect_view_open(c, node);
   /* an Integer or Float that may be nil (node_may_be_nil: not one bound to a
      plain temp) is its own sp_oint here: read as the plain scalar it would be

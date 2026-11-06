@@ -2012,6 +2012,14 @@ SP_NORETURN SP_COLD void sp_raise_cls(const char *cls, const char *msg) {
     else msg = sp_msg_heapify(msg);
   }
   SP_GC_ROOT_STR(msg);
+  /* SPINEL_RAISE_TRACE=1 writes each raise to stderr as it happens. Where
+     no native backtrace exists (wasm32-wasi), the host can read the call
+     stack at that write, so a raise names the method it came from. */
+  {
+    static int trace = -1;
+    if (trace < 0) { const char *e = getenv("SPINEL_RAISE_TRACE"); trace = e && e[0] == '1'; }
+    if (trace) { fprintf(stderr, "spinel raise %s: %s\n", cls, sp_exc_msg_empty_given(msg) ? "" : msg); fflush(stderr); }
+  }
 #if SP_BT_AVAILABLE
   /* A pass-through, a bare raise, or an ensure resuming its saved exception
      keeps the frames of the raise that made it, as CRuby does. */
